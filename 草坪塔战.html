@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>草坪塔战</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;
+    background:radial-gradient(circle at 50% 0%,#cfeeff 0%,#9ad7f7 45%,#6fc0ea 100%)}
+  body{display:flex;align-items:center;justify-content:center}
+  #wrap{width:min(98vw,1044px);display:flex;flex-direction:column;gap:6px}
+  #hud{display:flex;align-items:center;gap:6px;background:#fffdf2;border-radius:16px;
+    padding:6px 9px;box-shadow:0 5px 0 rgba(80,60,20,.22);font-weight:800}
+  #sunBox{display:flex;align-items:center;gap:4px;font-size:20px;color:#c47a00;
+    background:#fff6d6;border-radius:11px;padding:3px 9px;min-width:86px}
+  #seeds{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+  .seed{position:relative;width:52px;height:56px;border:none;border-radius:11px;
+    background:#e9f7d5;box-shadow:0 4px 0 #a8c98a;cursor:pointer;overflow:hidden;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
+  .seed:active{transform:translateY(2px)}
+  .seed .emo{font-size:21px;line-height:1.05;pointer-events:none}
+  .seed .cost{font-size:10px;font-weight:800;color:#5d7a2c;pointer-events:none}
+  .seed .cd{position:absolute;left:0;bottom:0;width:100%;background:rgba(60,60,60,.45);height:0%}
+  .seed.sel{outline:4px solid #ffb703;outline-offset:-4px;background:#fff3c9}
+  .seed.poor{filter:grayscale(.6);opacity:.62}
+  #hearts{font-size:15px;white-space:nowrap;min-width:62px;text-align:center}
+  #enemyHp{font-size:13px;color:#a1331f;white-space:nowrap}
+  #stage{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 8px 0 rgba(40,70,30,.3)}
+  canvas{display:block;width:100%;height:auto;touch-action:none}
+  #tip{font-size:14px;font-weight:700;color:#21523f;text-align:center;
+    background:rgba(255,255,255,.62);border-radius:11px;padding:5px 10px}
+  .ov{position:absolute;inset:0;background:rgba(18,36,24,.58);display:flex;
+    align-items:center;justify-content:center;backdrop-filter:blur(3px);z-index:5}
+  .ov.hide{display:none}
+  .card{background:#fffdf2;border-radius:22px;padding:20px 26px;text-align:center;
+    box-shadow:0 10px 0 rgba(0,0,0,.2);max-width:90%;max-height:94%;overflow:auto}
+  .card h2{margin:0 0 6px;font-size:27px;color:#2f6a2a}
+  .card p{margin:0 0 14px;font-size:16px;color:#5a6b55;line-height:1.5}
+  .btn{border:none;border-radius:14px;padding:11px 22px;font-size:18px;font-weight:800;
+    color:#fff;background:#57b34a;box-shadow:0 5px 0 #3f8a35;cursor:pointer;font-family:inherit}
+  .btn:active{transform:translateY(2px)}
+  .ctl{border:none;border-radius:11px;padding:8px 12px;font-size:14px;font-weight:800;
+    color:#fff;background:#4a90d9;box-shadow:0 4px 0 #2f6b9f;cursor:pointer;font-family:inherit;white-space:nowrap}
+  .ctl:active{transform:translateY(2px)}
+  #restartBtn{background:#e8743b;box-shadow:0 4px 0 #b4511f}
+  @media (max-width:680px){
+    #wrap{width:100vw;gap:4px}
+    #hud{flex-wrap:wrap;gap:4px;padding:5px 7px;border-radius:12px}
+    #overlay,#pauseOv{position:fixed;inset:0}
+    .ctl{font-size:12px;padding:6px 9px}
+    #sunBox{font-size:15px;min-width:0;padding:2px 6px}
+    #seeds{order:9;flex:1 0 100%;gap:3px}
+    .seed{flex:0 0 auto;width:44px;height:46px}
+    .seed .emo{font-size:17px}
+    .seed .cost{font-size:9px}
+    #hearts{font-size:12px;min-width:0}
+    #enemyHp{font-size:11px}
+    #tip{font-size:11px;padding:3px 7px}
+    .card h2{font-size:20px}
+    .card p{font-size:13px}
+    .btn{font-size:15px;padding:9px 16px}
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div id="sunBox">☀️ <span id="sunCount">100</span></div>
+    <div id="seeds"></div>
+    <div id="hearts">❤️×150</div>
+    <div id="enemyHp">僵尸 0/30 · 敌塔 ×10</div>
+    <button class="ctl" id="pauseBtn">⏸ 暂停</button>
+    <button class="ctl" id="restartBtn">↺ 重来</button>
+  </div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="pauseOv" class="ov hide">
+      <div class="card">
+        <h2>⏸ 暂停中</h2>
+        <p>休息一下，累不着～</p>
+        <button class="btn" id="resumeBtn">▶ 继续玩</button>
+      </div>
+    </div>
+    <div id="overlay" class="ov hide">
+      <div class="card">
+        <h2 id="ovTitle">赢啦！</h2>
+        <p id="ovText"></p>
+        <button class="btn" id="againBtn">再玩一次</button>
+      </div>
+    </div>
+  </div>
+  <div id="tip">点哪一格就收哪一格的 ☀️ 阳光；点植物按钮再点格子种下。僵尸扔铁球砸我的塔时，草坪上的植物会回扔铁球反击。打完全部 30 只僵尸（含巨人）才能砸塌敌塔。</div>
+</div>
+<script>
+(function(){
+"use strict";
+var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+var W = 1030, H = 620;
+cv.width = W; cv.height = H;
+var EMOJI = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+
+/* ===== 场地：8 行 × 18 列（一屏放得下两边的塔） ===== */
+var ROWS = 8, COLS = 18;
+var LAWN_X0 = 148, LAWN_Y0 = 44;
+var CELLW = 43, CELLH = 64;
+var LAWN_W = COLS * CELLW, LAWN_H = ROWS * CELLH;
+var GROUND_Y = LAWN_Y0 + LAWN_H;          // 草坪底部
+var EN_TOWER = {x: LAWN_X0 + LAWN_W + 12, w: 78};
+var TOWER_FLOORS = [440, 330, 220, 120];  // 4 层
+var EN_SLOTX = EN_TOWER.x + EN_TOWER.w / 2;
+var VIEW_W = W;                            // 视口宽度（画布宽）
+var CAM_MAX = Math.max(0, (EN_TOWER.x + EN_TOWER.w + 10) - VIEW_W);
+var camX = 0;
+
+function cellX(c){ return LAWN_X0 + c * CELLW + CELLW / 2; }
+function cellY(r){ return LAWN_Y0 + r * CELLH + CELLH / 2; }
+
+/* ===== 植物 ===== */
+var PLANTS = {
+  sunflower:  {emoji:'🌻', cost:50,  cd:5,  kind:'sun',   produce:9,  hp:110, ball:9},
+  peashooter: {emoji:'🫛', cost:75,  cd:4,  kind:'shoot', fire:1.15, dmg:26, hp:150, ball:9},
+  snowpea:    {emoji:'❄️', cost:125, cd:6,  kind:'shoot', fire:1.3,  dmg:20, slow:3, hp:150, ball:9},
+  cactus:     {emoji:'🌵', cost:150, cd:7,  kind:'shoot', fire:1.5,  dmg:48, hp:180, ball:8},
+  wallnut:    {emoji:'🌰', cost:50,  cd:10, kind:'wall',  hp:900, ball:0},
+  cherry:     {emoji:'🍒', cost:150, cd:14, kind:'boom',  hp:1, dmg:520, ball:0},
+  repeater:   {emoji:'🌿', cost:160, cd:8,  kind:'shoot', fire:1.7, dmg:26, shots:2, hp:150, ball:8},
+  chili:      {emoji:'🌶️', cost:175, cd:16, kind:'flame', fire:2.2, dmg:26, hp:150, ball:8},
+  melon:      {emoji:'🍉', cost:200, cd:12, kind:'shoot', fire:2.3, dmg:105, splash:46, hp:170, ball:7},
+  nut:        {emoji:'🥜', cost:75,  cd:18, kind:'wall',  hp:2000, ball:0},
+  spikeweed:  {emoji:'🌵', cost:100, cd:12, kind:'spike', dmg:26, hp:220, ball:7},
+  charm:      {emoji:'🍄', cost:100, cd:20, kind:'charm', hp:200, ball:0, charmDur:14}
+};
+var ORDER = ['sunflower','peashooter','snowpea','cactus','repeater','melon','chili','cherry','wallnut','nut','spikeweed','charm'];
+
+/* ===== 僵尸 ===== */
+var ZOM = {
+  normal:{emoji:'🧟', hp:80,  speed:14, dmg:22, ball:11, size:46},
+  cone:  {emoji:'🧟', hp:170, speed:13, dmg:24, hat:'cone',   ball:11, size:46},
+  iron:  {emoji:'🧟', hp:300, speed:12, dmg:26, hat:'bucket', ball:12, size:46},
+  runner:{emoji:'🧟', hp:70,  speed:26, dmg:18, hat:'band',   ball:13, size:46},
+  giant: {emoji:'😤', hp:1400, speed:8, dmg:95, hat:'giant',  ball:7.5, size:82}
+};
+
+/* ===== 状态 ===== */
+var state, mode = 'playing', seedEls = {}, lastT = performance.now();
+var AC = null;
+function beep(f, d, v){
+  try{
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine'; o.frequency.value = f; g.gain.value = v || 0.05;
+    o.connect(g); g.connect(AC.destination); o.start();
+    g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime + d); o.stop(AC.currentTime + d);
+  }catch(e){}
+}
+
+function buildSeedBar(){
+  var bar = document.getElementById('seeds');
+  bar.innerHTML = ''; seedEls = {};
+  ORDER.forEach(function(k){
+    var b = document.createElement('button');
+    b.className = 'seed';
+    b.innerHTML = '<span class="emo">' + PLANTS[k].emoji + '</span><span class="cost">' +
+                  PLANTS[k].cost + '</span><span class="cd"></span>';
+    b.addEventListener('click', function(e){
+      e.stopPropagation();
+      if (mode !== 'playing') return;
+      if (state.cd[k] > 0 || state.sun < PLANTS[k].cost){ beep(180,.12,.05); return; }
+      state.selected = (state.selected === k) ? null : k;
+      beep(660,.06,.04); syncHud();
+    });
+    bar.appendChild(b); seedEls[k] = b;
+  });
+}
+function syncHud(){
+  if (!state) return;
+  document.getElementById('sunCount').textContent = state.sun;
+  document.getElementById('hearts').textContent = '❤️×' + Math.max(0, Math.ceil(state.hp));
+  document.getElementById('enemyHp').textContent = (state.waveDone ? '僵尸已清空！' : '僵尸 ' + state.kills + '/' + TOTAL_ZOMBIES) + ' · 敌塔 ×' + Math.max(0, state.enemyHp);
+  for (var j = 0; j < ORDER.length; j++){
+    var k = ORDER[j], el = seedEls[k];
+    el.children[2].style.height = Math.max(0, Math.min(1, state.cd[k] / PLANTS[k].cd)) * 100 + '%';
+    if (state.selected === k) el.classList.add('sel'); else el.classList.remove('sel');
+    if (state.sun < PLANTS[k].cost) el.classList.add('poor'); else el.classList.remove('poor');
+  }
+}
+
+function reset(){
+  state = {
+    sun: 150, t: 0, hp: 150, maxHp: 150, enemyHp: 10, enemyMaxHp: 10,
+    kills: 0, giantKills: 0, slots: {}, lawn: {}, zombies: [], bullets: [], balls: [],
+    suns: [], parts: [], booms: [],
+    selected: null, cd: {}, sunTimer: 3, spawnTimer: 3, waveDone: false, hurt: 0, shake: 0
+  };
+  spawnedTotal = 0;
+  ORDER.forEach(function(k){ state.cd[k] = 0; });
+  document.getElementById('overlay').classList.add('hide');
+  var po = document.getElementById('pauseOv'); if (po) po.classList.add('hide');
+  paused = false;
+  mode = 'playing';
+  window.__game = state;
+  syncHud();
+}
+
+/* ===== 出怪 ===== */
+var TOTAL_ZOMBIES = 30;   // 整局一共 30 只僵尸（含巨人），全打倒才赢
+var spawnedTotal = 0;     // 已经出场过的僵尸总数
+function spawnZombie(force){
+  if (spawnedTotal >= TOTAL_ZOMBIES) return;   // 第 30 只以后不再出怪
+  spawnedTotal++;
+  var kinds = ['normal','normal','cone','cone','runner','iron'];
+  if (state.t > 25) kinds.push('iron','cone');
+  if (state.t > 40) kinds.push('giant');
+  if (state.t > 60) kinds.push('giant','runner');
+  var k = force || kinds[Math.floor(Math.random() * kinds.length)];
+  var z = ZOM[k];
+  var row = Math.floor(Math.random() * ROWS);
+  state.zombies.push({
+    x: EN_TOWER.x + 20, y: cellY(row), row: row, k: k, hp: z.hp, maxHp: z.hp,
+    xoff: (Math.random() - .5) * 18,
+    speed: z.speed, dmg: z.dmg, slows: [], bob: Math.random() * 6,
+    ballT: 3 + Math.random() * 5, eating: null, dead: false
+  });
+}
+
+/* ===== 伤害/特效 ===== */
+function speedMul(z){
+  var m = 1;
+  for (var i = 0; i < z.slows.length; i++) m = Math.min(m, z.slows[i].mul);
+  return m;
+}
+function addSlow(z, mul, dur){
+  var found = null;
+  for (var i = 0; i < z.slows.length; i++){
+    if (z.slows[i].mul === mul) { found = z.slows[i]; break; }
+  }
+  if (found) found.t = Math.max(found.t, dur);
+  else z.slows.push({mul: mul, t: dur});
+}
+function burst(x, y, col, n){
+  for (var i = 0; i < (n || 5); i++)
+    state.parts.push({x:x, y:y, vx:(Math.random()-.5)*160, vy:(Math.random()-.5)*160, life:0.3, col:col});
+}
+
+/* ===== 铁球 ===== */
+function throwBall(fromX, fromY, toX, toY, side){
+  var T = 1.15;
+  var G = 420;
+  var vx = (toX - fromX) / T;
+  var vy = (toY - fromY - 0.5 * G * T * T) / T;
+  state.balls.push({x: fromX, y: fromY, vx: vx, vy: vy, t: T, g: G, side: side});
+}
+
+/* ===== 更新 ===== */
+function update(dt){
+  var s = state;
+  s.t += dt;
+  if (s.hurt > 0) s.hurt = Math.max(0, s.hurt - dt);
+  if (s.shake > 0) s.shake = Math.max(0, s.shake - dt);
+  for (var k in s.cd) if (s.cd[k] > 0) s.cd[k] = Math.max(0, s.cd[k] - dt);
+
+  // 阳光
+  s.sunTimer -= dt;
+  if (s.sunTimer <= 0){
+    s.sunTimer = 3.2;
+    s.suns.push({x: LAWN_X0 + 20 + Math.random() * (LAWN_W - 40), y: -20,
+                 ty: LAWN_Y0 + 20 + Math.random() * (LAWN_H - 40),
+                 sky: true, life: 18, value: 25});
+  }
+
+  // 出怪：打完全部僵尸（含巨人）才算赢，之后不再出怪
+  if (!s.waveDone){
+    s.spawnTimer -= dt;
+    if (s.spawnTimer <= 0){
+      s.spawnTimer = Math.max(3.2, 8.5 - s.t * 0.02);
+      spawnZombie();
+      if (s.t > 70 && Math.random() < 0.18) spawnZombie();
+    }
+    if (spawnedTotal >= TOTAL_ZOMBIES && s.zombies.length === 0){
+      checkWaveClear();
+    }
+    if (!s.waveDone) checkWaveClear();
+  }
+
+  // 植物：射击 / 产阳光 / 扔铁球
+  var all = [];
+  for (var key in s.slots) all.push(s.slots[key]);
+  for (var lk in s.lawn) all.push(s.lawn[lk]);
+  for (var i = 0; i < all.length; i++){
+    var p = all[i], def = PLANTS[p.type];
+    if (!def) continue;
+    p.pop = Math.max(0, (p.pop || 0) - dt);
+    if (def.kind === 'sun'){
+      p.timer -= dt;
+      if (p.timer <= 0){
+        p.timer = def.produce;
+        s.suns.push({x: p.x + (Math.random()*14-7), y: p.y + 8, ty: p.y + 8, sky: false, life: 15, value: 25});
+        p.pop = 0.4;
+      }
+    }
+    if (def.kind === 'shoot'){
+      p.timer -= dt;
+      if (p.timer <= 0){
+        var tar = null;
+        for (var zi = 0; zi < s.zombies.length; zi++){
+          var zz = s.zombies[zi];
+          if (zz.dead) continue;
+          if (p.onTower || zz.row === p.row){
+            if (!tar || zz.x < tar.x) tar = zz;
+          }
+        }
+        if (tar){
+          p.timer = def.fire;
+          var shots = def.shots || 1;
+          for (var sh = 0; sh < shots; sh++){
+            var sx = p.x + sh * 10, sy = p.y - 8;
+            var dx = tar.x - sx, dy = (tar.y - 10) - sy, d = Math.sqrt(dx*dx + dy*dy) || 1;
+            s.bullets.push({x: sx, y: sy, vx: dx/d*560, vy: dy/d*560, dmg: def.dmg,
+              slow: def.slow || 0, splash: def.splash || 0, melon: !!def.splash});
+          }
+          p.pop = 0.2;
+        } else p.timer = 0.3;
+      }
+    }
+    if (def.kind === 'flame'){
+      p.timer -= dt;
+      if (p.timer <= 0){
+        var hitAny = false;
+        for (var fj = 0; fj < s.zombies.length; fj++){
+          var fz = s.zombies[fj];
+          if (fz.dead || fz.row !== p.row) continue;
+          if (fz.x > p.x && fz.x < p.x + 260){
+            fz.hp -= def.dmg; fz.hitT = 0.15; hitAny = true;
+          }
+        }
+        if (hitAny){
+          p.timer = def.fire;
+          for (var c = 0; c < 6; c++) s.parts.push({x: p.x + 18, y: p.y, vx: 60 + Math.random()*140,
+            vy: (Math.random()-.5)*70, life: 0.5, col: c % 2 ? '#ff6a2b' : '#ffb03a'});
+        } else p.timer = 0.25;
+      }
+    }
+    if (def.kind === 'spike'){
+      p.timer -= dt;
+      if (p.timer <= 0){
+        p.timer = 1.2;
+        for (var sj = 0; sj < s.zombies.length; sj++){
+          var sz = s.zombies[sj];
+          if (!sz.dead && sz.row === p.row && Math.abs(sz.x - p.x) < 26){
+            sz.hp -= def.dmg; burst(sz.x, sz.y, '#c8a165', 3);
+          }
+        }
+      }
+    }
+    if (def.kind === 'boom'){
+      p.fuse = (p.fuse === undefined ? 0.9 : p.fuse) - dt;
+      if (p.fuse <= 0){
+        boomAt(p.x, p.y, def.dmg);
+        if (p.cellKey) delete s.lawn[p.cellKey]; else if (p.slotKey) delete s.slots[p.slotKey];
+        continue;
+      }
+    }
+    // 扔铁球砸敌塔
+    if (def.ball > 0){
+      p.ballT = (p.ballT === undefined ? def.ball * 0.6 : p.ballT) - dt;
+      if (p.ballT <= 0){
+        p.ballT = def.ball;
+        throwBall(p.x, p.y - 12, EN_TOWER.x + 40, TOWER_FLOORS[Math.floor(Math.random()*4)], 'my');
+        p.pop = 0.35;
+      }
+    }
+  }
+
+  // 子弹
+  for (var bi = s.bullets.length - 1; bi >= 0; bi--){
+    var b = s.bullets[bi];
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    var hit = null;
+    for (var zj = 0; zj < s.zombies.length; zj++){
+      var z2 = s.zombies[zj];
+      if (z2.dead) continue;
+      var rr = ZOM[z2.k].size * 0.55;
+      if (Math.abs(z2.x - b.x) < rr && Math.abs((z2.y - 8) - b.y) < rr){ hit = z2; break; }
+    }
+    if (hit){
+      hit.hp -= b.dmg;
+      hit.hitT = 0.15;
+      if (b.slow) addSlow(hit, 0.45, b.slow);
+      if (b.splash){
+        burst(b.x, b.y, '#ff8fa3', 6);
+        for (var sk = 0; sk < s.zombies.length; sk++){
+          var sz2 = s.zombies[sk];
+          if (sz2 !== hit && !sz2.dead && sz2.row === hit.row && Math.abs(sz2.x - hit.x) < 70) sz2.hp -= b.splash;
+        }
+      }
+      s.bullets.splice(bi, 1);
+      burst(b.x, b.y, b.slow ? '#8fdcff' : (b.melon ? '#7ae06a' : '#9ee06a'), 4);
+    } else if (b.x > EN_TOWER.x + EN_TOWER.w + 60 || b.x < -40 || b.y > GROUND_Y + 60 || b.y < -40){
+      s.bullets.splice(bi, 1);
+    }
+  }
+
+  // 僵尸
+  var charmedHere = null;
+  for (var zi2 = s.zombies.length - 1; zi2 >= 0; zi2--){
+    var z = s.zombies[zi2];
+    z.bob += dt * 6;
+    for (var sq = z.slows.length - 1; sq >= 0; sq--){
+      z.slows[sq].t -= dt;
+      if (z.slows[sq].t <= 0) z.slows.splice(sq, 1);
+    }
+    if (z.hitT > 0) z.hitT -= dt;
+    if (z.hp <= 0){
+      s.zombies.splice(zi2, 1);
+      if (!z.charmed) s.kills++;
+      if (z.k === 'giant'){ s.giantKills++; burst(z.x, z.y, '#c9c3b0', 22); beep(200,.3,.08); s.shake = 0.5; }
+      else { beep(360,.14,.05); burst(z.x, z.y, '#8ed36a', 8); }
+      checkWaveClear();
+      continue;
+    }
+    if (charmedHere){
+      charmedHere.x -= 16; charmedHere.hitT = 0.5;
+      for (var cq = 0; cq < 8; cq++) s.parts.push({x: charmedHere.x + (Math.random()-.5)*30,
+        y: charmedHere.y + (Math.random()-.5)*30, vx: 0, vy: -30, life: 0.7, col: '#ff8fd6'});
+      beep(900, .18, .05);
+      charmedHere = null;
+    }
+    // 倒戈的僵尸：掉头往回走，边走边砸敌塔，还会和别的僵尸对打
+    if (z.charmed){
+      z.ct -= dt;
+      if (z.ct <= 0){ charmedZombieDone(z); s.zombies.splice(zi2, 1); continue; }
+      z.x += z.speed * 1.1 * dt;
+      for (var ez = 0; ez < s.zombies.length; ez++){
+        var ez2 = s.zombies[ez];
+        if (!ez2.charmed && !ez2.dead && ez2.row === z.row && Math.abs(ez2.x - z.x) < 44){
+          ez2.hp -= 34 * dt; ez2.hitT = 0.1;
+          if (Math.random() < dt * 2.5) burst(ez2.x, ez2.y, '#f48fb1', 2);
+        }
+      }
+      z.ballT -= dt;
+      if (z.ballT <= 0){
+        z.ballT = 3.2;
+        throwBall(z.x + 16, z.y - 20, EN_TOWER.x + 40, TOWER_FLOORS[Math.floor(Math.random()*4)], 'my');
+      }
+      if (z.x > EN_TOWER.x - 10){ charmedZombieDone(z); s.zombies.splice(zi2, 1); }
+      continue;
+    }
+    var mul = speedMul(z);
+    // 扔铁球砸我方塔
+    z.ballT -= dt * (mul < 1 ? 0.5 : 1);
+    if (z.ballT <= 0){
+      z.ballT = ZOM[z.k].ball;
+      throwBall(z.x - 16, z.y - 20, -40, TOWER_FLOORS[Math.floor(Math.random()*4)], 'enemy');
+    }
+    // 啃魅惑菇：被魅惑的僵尸要把它吃掉，它才会生效
+    var charmKey = null;
+    for (var ck in s.lawn){
+      var cp = s.lawn[ck];
+      if (cp.type !== 'charm') continue;
+      if (cp.row === z.row && Math.abs(cp.x - z.x) < 40){ charmKey = ck; break; }
+    }
+    if (charmKey){
+      var cpz = s.lawn[charmKey];
+      cpz.hp -= z.dmg * dt;
+      if (cpz.hp <= 0){
+        charmedHere = charmZombie(z, cpz);   // 魅惑菇生效：这只僵尸倒戈
+        delete s.lawn[charmKey];
+        burst(cpz.x, cpz.y, '#ff8fd6', 6);
+      }
+      continue;
+    }
+    // 吃草坪上的植物
+    var cellKey = null;
+    for (var lk2 in s.lawn){
+      var lp = s.lawn[lk2];
+      if (lp.type === 'charm') continue;      // 魅惑菇由上面单独处理
+      var reach = ZOM[z.k].size * 0.42;
+      if (lp.row === z.row && Math.abs(lp.x - z.x) < reach){ cellKey = lk2; break; }
+    }
+    if (cellKey){
+      var plant = s.lawn[cellKey];
+      plant.hp -= z.dmg * dt;
+      if (plant.hp <= 0){
+        if (plant.type === 'cherry' || PLANTS[plant.type].kind === 'boom'){ /* 引爆 */ }
+        delete s.lawn[cellKey];
+        beep(200,.12,.05);
+        burst(plant.x, plant.y, '#9adc6a', 6);
+      }
+      continue;
+    }
+    // 走到最左边就啃塔
+    if (z.x > 26){
+      z.x -= z.speed * mul * dt;
+    } else {
+      // 啃塔：每只僵尸 6~7 秒啃掉 1 点（巨人 3 倍）
+      var bite = z.k === 'giant' ? 0.32 : 0.11;
+      s.hp -= dt * bite * mul;
+      s.hurt = 0.5;
+      if (s.hp <= 0){ finish(false); return; }
+    }
+  }
+
+  // 爆炸
+  for (var be = s.booms.length - 1; be >= 0; be--){
+    s.booms[be].t -= dt;
+    if (s.booms[be].t <= 0) s.booms.splice(be, 1);
+  }
+
+  // 铁球飞行
+  for (var bi2 = s.balls.length - 1; bi2 >= 0; bi2--){
+    var ball = s.balls[bi2];
+    ball.vy += ball.g * dt;
+    ball.x += ball.vx * dt;
+    ball.y += ball.vy * dt;
+    ball.t -= dt;
+    if (ball.t <= 0){
+      if (ball.side === 'my'){
+        if (!s.waveDone){                                   // 僵尸没打完，敌塔砸不倒
+          s.shake = 0.25;
+          beep(160,.12,.04);
+          burst(ball.x, ball.y, '#c8c8c8', 6);
+        } else {
+          s.enemyHp--; s.shake = 0.4;
+          beep(140,.2,.07);
+          burst(ball.x, ball.y, '#9aa3ab', 10);
+          syncHud();
+          if (s.enemyHp <= 0){ finish(true); return; }
+        }
+      } else {
+        s.hp--; s.hurt = 0.6; s.shake = 0.45;
+        beep(120,.22,.08);
+        burst(ball.x, ball.y, '#8b8b8b', 10);
+        counterBall();                 // 有植物就立刻反击扔一个铁球回去
+        syncHud();
+        if (s.hp <= 0){ finish(false); return; }
+      }
+      s.balls.splice(bi2, 1);
+    }
+  }
+
+  // 阳光
+  for (var si = s.suns.length - 1; si >= 0; si--){
+    var su = s.suns[si];
+    if (su.sky && su.y < su.ty) su.y = Math.min(su.ty, su.y + 26 * dt);
+    else su.life -= dt;
+    if (su.life <= 0) s.suns.splice(si, 1);
+  }
+  for (var pi = s.parts.length - 1; pi >= 0; pi--){
+    var pa = s.parts[pi];
+    pa.x += pa.vx * dt; pa.y += pa.vy * dt; pa.life -= dt;
+    if (pa.life <= 0) s.parts.splice(pi, 1);
+  }
+  syncHud();
+}
+
+function boomAt(x, y, dmg){
+  state.booms.push({x: x, y: y, t: 0.5});
+  state.shake = 0.5;
+  beep(90, .35, .1);
+  for (var i = 0; i < state.zombies.length; i++){
+    var z = state.zombies[i];
+    if (z.dead) continue;
+    var dx = z.x - x, dy = z.y - y;
+    if (dx*dx + dy*dy < 105*105) z.hp -= dmg;
+  }
+  for (var q = 0; q < 18; q++) state.parts.push({x:x, y:y, vx:(Math.random()-.5)*420,
+    vy:(Math.random()-.5)*420, life:0.5, col: q % 2 ? '#ff4d1a' : '#ffd23a'});
+}
+
+/* 敌方铁球砸到我的塔：只要草坪上还有植物，就由最左边那株立刻回掷一个铁球 */
+function counterBall(){
+  var s = state;
+  var plants = [];
+  for (var key in s.slots) if (s.slots[key]) plants.push(s.slots[key]);
+  for (var lk in s.lawn) if (s.lawn[lk]) plants.push(s.lawn[lk]);
+  if (plants.length === 0) return;
+  plants.sort(function(a, b){ return a.x - b.x; });
+  var p = plants[0];
+  throwBall(p.x, p.y - 12, EN_TOWER.x + 40, TOWER_FLOORS[Math.floor(Math.random()*4)], 'my');
+  p.pop = 0.45;
+  beep(520, .12, .05);
+  burst(p.x, p.y - 10, '#cfd6de', 5);
+}
+
+/* 僵尸全清完了才开始能砸敌塔 */
+function checkWaveClear(){
+  var s = state;
+  if (s.waveDone) return;
+  var left = 0;
+  for (var i = 0; i < s.zombies.length; i++) if (!s.zombies[i].charmed) left++;
+  if (s.kills + left >= TOTAL_ZOMBIES || s.kills >= TOTAL_ZOMBIES){
+    s.waveDone = true;
+    beep(1000, .4, .08);
+    s.shake = 0.3;
+  }
+}
+
+/* 魅惑菇：僵尸啃到它就被策反，掉头走回去、边走边帮我们砸敌塔 */
+function charmZombie(z, plant){
+  z.charmed = true;
+  z.ct = PLANTS.charm.charmDur;
+  z.ballT = 0.5;
+  z.y = plant ? cellY(z.row) : z.y;
+  burst(z.x, z.y, '#ff8fd6', 16);
+  burst(z.x, z.y, '#ffd6f0', 10);
+  return z;
+}
+function charmedZombieDone(z){
+  if (z.charmed && !z.dead){
+    z.dead = true;
+    state.kills++;
+  }
+  burst(z.x, z.y, '#ff8fd6', 10);
+  checkWaveClear();
+}
+
+function finish(win){
+  mode = win ? 'win' : 'lose';
+  document.getElementById('ovTitle').textContent = win ? '🎉 对面的塔被砸塌了！' : '😮 我们的塔被砸塌了';
+  document.getElementById('ovText').textContent = win
+    ? '全部 ' + TOTAL_ZOMBIES + ' 只僵尸（含巨人 ' + state.giantKills + ' 只）都被打倒了，对面的塔也塌了！自己的塔还剩 ' + Math.max(0, Math.ceil(state.hp)) + ' 点血。'
+    : '打死了 ' + state.kills + ' 只僵尸。草坪很大，多种几株能扔铁球的植物，一起砸对面的塔！';
+  document.getElementById('overlay').classList.remove('hide');
+  beep(win ? 880 : 170, win ? .5 : .55, .08);
+}
+
+/* ===== 绘制 ===== */
+function roundRect(x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function drawSky(){
+  var g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#8ed6f5'); g.addColorStop(1, '#e6f7ff');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  [[160,66,34],[560,44,26],[860,84,30]].forEach(function(c){
+    ctx.beginPath();
+    ctx.arc(c[0], c[1], c[2], 0, Math.PI * 2);
+    ctx.arc(c[0]+c[2]*0.9, c[1]+c[2]*0.16, c[2]*0.72, 0, Math.PI*2);
+    ctx.arc(c[0]-c[2]*0.9, c[1]+c[2]*0.2, c[2]*0.58, 0, Math.PI*2);
+    ctx.fill();
+  });
+  // 草坪格子
+  for (var r = 0; r < ROWS; r++){
+    for (var c = 0; c < COLS; c++){
+      ctx.fillStyle = ((r + c) % 2 === 0) ? '#8fd96c' : '#7ccb59';
+      ctx.fillRect(LAWN_X0 + c * CELLW, LAWN_Y0 + r * CELLH, CELLW, CELLH);
+    }
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,.32)'; ctx.lineWidth = 1;
+  for (var c2 = 0; c2 <= COLS; c2++){
+    ctx.beginPath(); ctx.moveTo(LAWN_X0 + c2 * CELLW, LAWN_Y0);
+    ctx.lineTo(LAWN_X0 + c2 * CELLW, LAWN_Y0 + LAWN_H); ctx.stroke();
+  }
+  for (var r2 = 0; r2 <= ROWS; r2++){
+    ctx.beginPath(); ctx.moveTo(LAWN_X0, LAWN_Y0 + r2 * CELLH);
+    ctx.lineTo(LAWN_X0 + LAWN_W, LAWN_Y0 + r2 * CELLH); ctx.stroke();
+  }
+  // 城堡塔（我方）
+  ctx.fillStyle = '#b8b2a6';
+  roundRect(0, 20, 140, GROUND_Y - 20, 8); ctx.fill();
+  ctx.strokeStyle = '#8f897d'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#c8c2b6';
+  for (var i = 0; i < 4; i++) ctx.fillRect(8 + i * 34, 0, 22, 24);
+}
+function drawTower(t, enemy){
+  var s = state;
+  var topY = TOWER_FLOORS[3] - 60;
+  var base = enemy ? '#8f8b93' : '#b8b2a6', dark = enemy ? '#6b6770' : '#8f897d';
+  ctx.fillStyle = base;
+  roundRect(t.x, topY, t.w, GROUND_Y - topY + 20, 8); ctx.fill();
+  ctx.strokeStyle = dark; ctx.lineWidth = 3; ctx.stroke();
+  ctx.strokeStyle = enemy ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.25)';
+  ctx.lineWidth = 2;
+  for (var y = topY + 22; y < GROUND_Y + 20; y += 30){
+    ctx.beginPath(); ctx.moveTo(t.x + 4, y); ctx.lineTo(t.x + t.w - 4, y); ctx.stroke();
+  }
+  ctx.fillStyle = enemy ? '#a6a2aa' : '#c8c2b6';
+  for (var i = 0; i < 3; i++) ctx.fillRect(t.x + 8 + i * 28, topY - 20, 18, 22);
+  for (var f = 0; f < 4; f++){
+    ctx.fillStyle = enemy ? '#7d7982' : '#a89f90';
+    roundRect(t.x - 8, TOWER_FLOORS[f] + 26, t.w + 16, 10, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.22)';
+    roundRect(t.x - 8, TOWER_FLOORS[f] + 26, t.w + 16, 4, 2); ctx.fill();
+  }
+  var hp = enemy ? s.enemyHp / s.enemyMaxHp : s.hp / s.maxHp;
+  ctx.fillStyle = 'rgba(0,0,0,.25)';
+  roundRect(t.x, topY - 38, t.w, 12, 6); ctx.fill();
+  ctx.fillStyle = enemy ? '#e53935' : '#4caf50';
+  roundRect(t.x, topY - 38, t.w * Math.max(0, hp), 12, 6); ctx.fill();
+  ctx.font = '13px "PingFang SC","Microsoft YaHei",sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff';
+  ctx.fillText(enemy ? '敌塔' : '我的塔', t.x + t.w / 2, topY - 31);
+}
+function drawPlants(){
+  var s = state;
+  for (var f = 0; f < 4; f++){
+    var p = s.slots['f' + f];
+    if (p) drawOnePlant(p, p.x, p.y);
+  }
+  for (var lk in s.lawn){
+    var lp = s.lawn[lk];
+    drawOnePlant(lp, lp.x, lp.y);
+  }
+}
+function drawOnePlant(p, x, y){
+  var s = state, def = PLANTS[p.type];
+  if (!def) return;
+  var bob = Math.sin(s.t * 3 + x * 0.05) * 2;
+  ctx.font = (38 * (1 + (p.pop || 0) * 0.35)) + 'px ' + EMOJI;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(def.emoji, x, y + bob);
+  if (p.hp < def.hp * 0.99){
+    var hr = Math.max(0, p.hp / def.hp);
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    roundRect(x - 17, y + 20, 34, 5, 2.5); ctx.fill();
+    ctx.fillStyle = hr > 0.4 ? '#4caf50' : '#e64a19';
+    roundRect(x - 17, y + 20, 34 * hr, 5, 2.5); ctx.fill();
+  }
+}
+function drawZombies(){
+  var s = state;
+  for (var i = 0; i < s.zombies.length; i++){
+    var z = s.zombies[i];
+    var def = ZOM[z.k];
+    var y = z.y + Math.sin(z.bob) * 2;
+    var size = def.size;
+    var faceLeft = true;
+    if (z.charmed){
+      // 被魅惑菇策反：粉红光环 + 小心心 + 掉头朝右
+      ctx.save();
+      ctx.globalAlpha = 0.35; ctx.fillStyle = '#ff7ad0';
+      ctx.beginPath(); ctx.arc(z.x, y, size * 0.78, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.font = '20px ' + EMOJI; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('💗', z.x + Math.sin(z.bob * 2) * 8, y - size * 0.95);
+    }
+    if (z.hitT > 0){ ctx.save(); ctx.globalAlpha = 0.6; }
+    ctx.font = size + 'px ' + EMOJI;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (z.charmed){ ctx.save(); ctx.scale(-1, 1); ctx.fillText(def.emoji, -z.x, y); ctx.restore(); }
+    else ctx.fillText(def.emoji, z.x, y);
+    if (z.hitT > 0) ctx.restore();
+    if (def.hat === 'cone'){
+      ctx.fillStyle = '#f0a33c';
+      ctx.beginPath(); ctx.moveTo(z.x-14, y-22); ctx.lineTo(z.x+14, y-22); ctx.lineTo(z.x, y-52); ctx.closePath(); ctx.fill();
+    } else if (def.hat === 'bucket'){
+      ctx.fillStyle = '#b3bcc7';
+      roundRect(z.x-17, y-52, 34, 22, 5); ctx.fill();
+    } else if (def.hat === 'band'){
+      ctx.fillStyle = '#e0483f';
+      roundRect(z.x-16, y-24, 32, 6, 3); ctx.fill();
+    } else if (def.hat === 'giant'){
+      ctx.fillStyle = '#6b5a4a';
+      roundRect(z.x-34, y-52, 68, 14, 6); ctx.fill();
+      ctx.fillStyle = '#c9a227';
+      ctx.font = '20px ' + EMOJI;
+      ctx.fillText('👑', z.x, y - 66);
+    }
+    if (z.slows.length > 0){
+      ctx.save(); ctx.globalAlpha = 0.28; ctx.fillStyle = '#7fd8ff';
+      ctx.beginPath(); ctx.arc(z.x, y, size * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    var bw = z.k === 'giant' ? 64 : 40;
+    var wr = Math.max(0, z.hp / z.maxHp);
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    roundRect(z.x - bw/2, y - size * 0.72 - 14, bw, 7, 3.5); ctx.fill();
+    ctx.fillStyle = z.charmed ? '#ff4fa3' : (z.k === 'giant' ? '#8e24aa' : '#e53935');
+    roundRect(z.x - bw/2, y - size * 0.72 - 14, bw * wr, 7, 3.5); ctx.fill();
+  }
+}
+function drawBullets(){
+  for (var i = 0; i < state.bullets.length; i++){
+    var b = state.bullets[i];
+    ctx.beginPath();
+    ctx.fillStyle = b.slow ? '#8fdcff' : (b.melon ? '#3f9b2e' : '#7ee04a');
+    ctx.arc(b.x, b.y, b.melon ? 9 : 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.arc(b.x - 2, b.y - 2.5, 2, 0, Math.PI * 2); ctx.fill();
+  }
+  for (var r = 0; r < state.balls.length; r++){
+    var ball = state.balls[r];
+    ctx.fillStyle = '#7b7b7b';
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.4)';
+    ctx.beginPath(); ctx.arc(ball.x - 3, ball.y - 3, 2.8, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawBooms(){
+  for (var i = 0; i < state.booms.length; i++){
+    var b = state.booms[i], k = 1 - b.t / 0.5;
+    ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k);
+    ctx.fillStyle = '#ff7a2e';
+    ctx.beginPath(); ctx.arc(b.x, b.y, 30 + 80 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd23a';
+    ctx.beginPath(); ctx.arc(b.x, b.y, 14 + 46 * k, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+function drawSuns(){
+  for (var i = 0; i < state.suns.length; i++){
+    var s = state.suns[i];
+    ctx.save();
+    ctx.globalAlpha = s.life < 2 ? Math.max(0.15, s.life / 2) : 1;
+    ctx.font = 28 + 'px ' + EMOJI;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('☀️', s.x, s.y);
+    ctx.restore();
+  }
+}
+function drawParts(){
+  for (var i = 0; i < state.parts.length; i++){
+    var p = state.parts[i];
+    ctx.save(); ctx.globalAlpha = Math.max(0, p.life * 2);
+    ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+}
+function drawCameraHint(){
+  if (camX > 1){
+    ctx.save(); ctx.globalAlpha = 0.85; ctx.fillStyle = '#2f6a2a';
+    ctx.font = 'bold 15px "PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('◀ 拖一下看左边', 88, 78);
+    ctx.restore();
+  }
+}
+function draw(){
+  ctx.save();
+  if (state && state.shake > 0)
+    ctx.translate((Math.random()-.5)*12*state.shake, (Math.random()-.5)*12*state.shake);
+  drawSky();
+  ctx.save();
+  ctx.translate(-camX, 0);
+  if (state){
+    drawTower(EN_TOWER, true);
+    drawPlants();
+    drawZombies();
+    drawBullets();
+    drawBooms();
+    drawSuns();
+    drawParts();
+  }
+  ctx.restore();
+  if (state && state.hurt > 0){
+    ctx.save(); ctx.globalAlpha = Math.min(0.3, state.hurt * 0.6);
+    ctx.fillStyle = '#e53935'; ctx.fillRect(0, 0, W, H); ctx.restore();
+  }
+  drawCameraHint();
+  ctx.restore();
+}
+
+/* ===== 交互：拖动看地图 / 点击种植 ===== */
+var drag = null;
+function toWorld(ev){
+  var r = cv.getBoundingClientRect();
+  var cx = ev.touches ? ev.touches[0].clientX : ev.clientX;
+  var cy = ev.touches ? ev.touches[0].clientY : ev.clientY;
+  return {x:(cx - r.left) * (W / r.width), y:(cy - r.top) * (H / r.height)};
+}
+function onDown(ev){
+  if (mode !== 'playing' || !state) return;
+  var p = toWorld(ev);
+  // 点阳光：点到哪一格，就把那一格里的阳光收掉
+  var wx0 = p.x + camX;
+  var cc = Math.floor((wx0 - LAWN_X0) / CELLW);
+  var rr = Math.floor((p.y - LAWN_Y0) / CELLH);
+  for (var i = state.suns.length - 1; i >= 0; i--){
+    var su = state.suns[i];
+    var sc = Math.floor((su.x - LAWN_X0) / CELLW);
+    var sr = Math.floor((su.y - LAWN_Y0) / CELLH);
+    var hitCell = (cc === sc && rr === sr);
+    var hitNear = (Math.abs(wx0 - su.x) < 48 && Math.abs(p.y - su.y) < 48);
+    if (hitCell || hitNear){
+      state.sun += su.value; state.suns.splice(i, 1);
+      beep(980,.09,.05); syncHud(); return;
+    }
+  }
+  drag = {sx: p.x, sy: p.y, camX0: camX, moved: false, id: 1};
+}
+function onMove(ev){
+  if (!drag) return;
+  ev.preventDefault && ev.preventDefault();
+  var p = toWorld(ev);
+  var dx = p.x - drag.sx;
+  if (Math.abs(dx) > 6) drag.moved = true;
+  if (drag.moved){
+    camX = Math.max(0, Math.min(CAM_MAX, drag.camX0 - dx));
+  }
+}
+function onUp(ev){
+  if (!drag) return;
+  var wasMoved = drag.moved;
+  drag = null;
+  if (wasMoved) return;
+  plantAt(ev);
+}
+function plantAt(ev){
+  var p = toWorld(ev), i;
+  if (!state.selected) return;
+  var def = PLANTS[state.selected];
+  if (state.sun < def.cost || state.cd[state.selected] > 0){ beep(180,.12,.05); return; }
+  var wx = p.x + camX, wy = p.y;
+
+  // 1) 草坪格子
+  var c = Math.floor((wx - LAWN_X0) / CELLW);
+  var r = Math.floor((wy - LAWN_Y0) / CELLH);
+  if (c >= 0 && c < COLS && r >= 0 && r < ROWS){
+    var key = 'cell' + r + '_' + c;
+    if (state.lawn[key]) { beep(180,.12,.05); return; }
+    var lp = {type: state.selected, x: cellX(c), y: cellY(r), row: r, cellKey: key,
+      hp: def.hp, maxHp: def.hp, onTower: false,
+      timer: def.kind === 'sun' ? def.produce * 0.5 : 0, pop: 0.5};
+    if (state.selected === 'spikeweed' && !lp.row) {}
+    state.lawn[key] = lp;
+    commitPlant(def); return;
+  }
+  // 2) 我方城堡塔层的空位
+  if (wx < 150){
+    for (var f = 0; f < 4; f++){
+      if (state.slots['f' + f]) continue;
+      if (Math.abs(wy - TOWER_FLOORS[f]) < 34){
+        state.slots['f' + f] = {type: state.selected, x: 70, y: TOWER_FLOORS[f], slotKey: 'f' + f,
+          hp: def.hp, maxHp: def.hp, row: -1, onTower: true,
+          timer: def.kind === 'sun' ? def.produce * 0.5 : 0, pop: 0.5};
+        commitPlant(def); return;
+      }
+    }
+  }
+  beep(180,.12,.05);
+}
+function commitPlant(def){
+  state.sun -= def.cost;
+  state.cd[state.selected] = def.cd;
+  state.selected = null;
+  beep(740,.1,.05);
+  syncHud();
+}
+document.getElementById('againBtn').addEventListener('click', reset);
+
+/* ===== 暂停 / 重来 ===== */
+var paused = false;
+    function setPaused(v){
+  if (mode !== 'playing' && v) return;      // 已经赢了/输了就别暂停
+  paused = v;
+  document.getElementById('pauseOv').classList.toggle('hide', !v);
+  document.getElementById('pauseBtn').textContent = v ? '▶ 继续' : '⏸ 暂停';
+}
+document.getElementById('pauseBtn').addEventListener('click', function(e){
+  e.stopPropagation();
+  setPaused(!paused);
+});
+document.getElementById('resumeBtn').addEventListener('click', function(){ setPaused(false); });
+document.getElementById('restartBtn').addEventListener('click', function(e){
+  e.stopPropagation();
+  setPaused(false);
+  reset();
+  beep(880,.12,.06);
+});
+window.addEventListener('keydown', function(e){
+  if (e.key === ' ' || e.key === 'p' || e.key === 'P'){ setPaused(!paused); e.preventDefault(); }
+});
+
+cv.addEventListener('mousedown', onDown);
+window.addEventListener('mousemove', onMove);
+window.addEventListener('mouseup', onUp);
+cv.addEventListener('touchstart', function(e){ onDown(e); }, {passive:false});
+cv.addEventListener('touchmove', function(e){ onMove(e); }, {passive:false});
+cv.addEventListener('touchend', function(e){
+  if (drag && !drag.moved){
+    var t = e.changedTouches[0];
+    plantAt({clientX: t.clientX, clientY: t.clientY});
+  }
+  drag = null;
+}, {passive:false});
+
+/* ===== 主循环 ===== */
+function loop(now){
+  var dt = Math.min((now - lastT) / 1000, 0.05);
+  lastT = now;
+  if (mode === 'playing' && state && !paused) update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+buildSeedBar();
+reset();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
